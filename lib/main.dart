@@ -34,6 +34,7 @@ class _MainNavigationState extends State<MainNavigation> {
     AgeScreen(),
     UniversityScreen(),
     PokemonScreen(),
+    WordpressScreen(),
   ];
 
   @override
@@ -54,8 +55,8 @@ class _MainNavigationState extends State<MainNavigation> {
           BottomNavigationBarItem(icon: Icon(Icons.person), label: "Género"),
           BottomNavigationBarItem(icon: Icon(Icons.cake), label: "Edad"),
           BottomNavigationBarItem(icon: Icon(Icons.school), label: "Uni"),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.catching_pokemon), label: "Pokémon"),
+          BottomNavigationBarItem(icon: Icon(Icons.catching_pokemon), label: "Pokémon"),
+          BottomNavigationBarItem(icon: Icon(Icons.article), label: "WP"),
         ],
       ),
     );
@@ -204,7 +205,7 @@ class _AgeScreenState extends State<AgeScreen> {
   }
 }
 
-/* UNIVERSITIES */
+/* UNIVERSIDADES */
 
 class UniversityScreen extends StatefulWidget {
   const UniversityScreen({super.key});
@@ -218,8 +219,9 @@ class _UniversityScreenState extends State<UniversityScreen> {
   List universities = [];
 
   Future<void> getUniversities(String country) async {
-    final response = await http.get(Uri.parse(
-        "http://universities.hipolabs.com/search?country="));
+    final response = await http.get(
+      Uri.parse("http://universities.hipolabs.com/search?country=$country"),
+    );
 
     final data = json.decode(response.body);
 
@@ -255,8 +257,8 @@ class _UniversityScreenState extends State<UniversityScreen> {
                 itemBuilder: (context, index) {
                   return ListTile(
                     title: Text(universities[index]["name"]),
-                    subtitle: Text(
-                        universities[index]["domains"].join(", ")),
+                    subtitle:
+                        Text(universities[index]["domains"].join(", ")),
                   );
                 },
               ),
@@ -288,13 +290,15 @@ class _PokemonScreenState extends State<PokemonScreen> {
     final response =
         await http.get(Uri.parse("https://pokeapi.co/api/v2/pokemon/$name"));
 
-    final data = json.decode(response.body);
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body);
 
-    setState(() {
-      image = data["sprites"]["front_default"];
-      experience = data["base_experience"];
-      abilities = data["abilities"];
-    });
+      setState(() {
+        image = data["sprites"]["front_default"];
+        experience = data["base_experience"];
+        abilities = data["abilities"];
+      });
+    }
   }
 
   @override
@@ -329,6 +333,103 @@ class _PokemonScreenState extends State<PokemonScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/* WORDPRESS */
+
+class WordpressScreen extends StatefulWidget {
+  const WordpressScreen({super.key});
+
+  @override
+  State<WordpressScreen> createState() => _WordpressScreenState();
+}
+
+class _WordpressScreenState extends State<WordpressScreen> {
+
+  List posts = [];
+
+  Future<void> getPosts() async {
+
+    final response = await http.get(
+      Uri.parse("https://kinsta.com/wp-json/wp/v2/posts?per_page=3"),
+    );
+
+    final data = json.decode(response.body);
+
+    setState(() {
+      posts = data;
+    });
+
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    getPosts();
+  }
+
+  String cleanHtml(String html) {
+    return html.replaceAll(RegExp(r'<[^>]*>'), '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("Noticias WordPress")),
+      body: ListView(
+        padding: const EdgeInsets.all(10),
+        children: [
+
+          Image.network(
+            "https://kinsta.com/wp-content/uploads/2020/01/kinsta-logo.png",
+            height: 80,
+          ),
+
+          const SizedBox(height: 20),
+
+          ...posts.map((post) {
+
+            String title = post["title"]["rendered"];
+            String excerpt = post["excerpt"]["rendered"];
+            String link = post["link"];
+
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+
+                    Text(
+                      cleanHtml(title),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    Text(cleanHtml(excerpt)),
+
+                    const SizedBox(height: 10),
+
+                    Text(
+                      link,
+                      style: const TextStyle(color: Colors.blue),
+                    ),
+
+                  ],
+                ),
+              ),
+            );
+
+          }).toList()
+
+        ],
       ),
     );
   }
